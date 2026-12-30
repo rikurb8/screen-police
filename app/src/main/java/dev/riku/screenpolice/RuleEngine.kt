@@ -47,7 +47,7 @@ object RuleEngine {
      * running block always runs to its end.
      */
     fun step(rule: Rule, progress: Progress, now: ZonedDateTime, usedSinceLastMs: Long, visible: Boolean): Step {
-        if (!rule.enabled || rule.packages.isEmpty()) return Step(Phase.OFF, Progress(), Long.MAX_VALUE)
+        if (!rule.enabled || rule.packages.isEmpty()) return Step(Phase.OFF, progress, Long.MAX_VALUE)
 
         val nowMs = now.toInstant().toEpochMilli()
         val period = periodAt(rule, now)

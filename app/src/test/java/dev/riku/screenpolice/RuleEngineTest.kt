@@ -92,4 +92,50 @@ class RuleEngineTest {
         assertEquals(Phase.OFF, step(Progress(), "2026-01-10T01:00", rule = rule.copy(enabled = false)).phase)
         assertEquals(Phase.OFF, step(Progress(), "2026-01-10T01:00", rule = rule.copy(packages = emptySet())).phase)
     }
+
+    @Test fun `turning limits off and on keeps used time`() {
+        val off = step(Progress(day, min(40)), "2026-01-10T12:00", rule = rule.copy(enabled = false))
+        assertEquals(Phase.OFF, off.phase)
+        assertEquals(Progress(day, min(40)), off.progress)
+
+        val on = step(off.progress, "2026-01-10T12:00")
+        assertEquals(Phase.ALLOWED, on.phase)
+        assertEquals(Progress(day, min(40)), on.progress)
+        assertEquals(min(20), on.nextCheckMs)
+    }
+
+    @Test fun `removing and readding apps keeps used time`() {
+        val off = step(Progress(day, min(40)), "2026-01-10T12:00", rule = rule.copy(packages = emptySet()))
+        assertEquals(Phase.OFF, off.phase)
+        assertEquals(Progress(day, min(40)), off.progress)
+
+        val on = step(off.progress, "2026-01-10T12:00")
+        assertEquals(Phase.ALLOWED, on.phase)
+        assertEquals(Progress(day, min(40)), on.progress)
+        assertEquals(min(20), on.nextCheckMs)
+    }
+
+    @Test fun `turning limits off and on keeps a running block`() {
+        val blocked = Progress(night, 0, ms("2026-01-10T01:10"))
+        val off = step(blocked, "2026-01-10T01:05", rule = rule.copy(enabled = false))
+        assertEquals(Phase.OFF, off.phase)
+        assertEquals(blocked, off.progress)
+
+        val on = step(off.progress, "2026-01-10T01:06")
+        assertEquals(Phase.BLOCKED, on.phase)
+        assertEquals(blocked.blockedUntil, on.progress.blockedUntil)
+        assertEquals(min(4), on.nextCheckMs)
+    }
+
+    @Test fun `removing and readding apps keeps a running block`() {
+        val blocked = Progress(night, 0, ms("2026-01-10T01:10"))
+        val off = step(blocked, "2026-01-10T01:05", rule = rule.copy(packages = emptySet()))
+        assertEquals(Phase.OFF, off.phase)
+        assertEquals(blocked, off.progress)
+
+        val on = step(off.progress, "2026-01-10T01:06")
+        assertEquals(Phase.BLOCKED, on.phase)
+        assertEquals(blocked.blockedUntil, on.progress.blockedUntil)
+        assertEquals(min(4), on.nextCheckMs)
+    }
 }
