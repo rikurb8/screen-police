@@ -14,14 +14,14 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore("screen_police")
 
-/** The rule (written by the settings screen) and tonight's progress (written by the service). */
+/** The rule (written by the settings screen) and current progress (written by the service). */
 class RuleStore(context: Context) {
     private val store = context.applicationContext.dataStore
 
     val rule: Flow<Rule> = store.data.map(::readRule).distinctUntilChanged()
 
     val progress: Flow<Progress> = store.data.map { p ->
-        Progress(p[WINDOW_START] ?: 0, p[USED] ?: 0, p[BLOCKED_UNTIL] ?: 0)
+        Progress(p[PERIOD_START] ?: 0, p[USED] ?: 0, p[BLOCKED_UNTIL] ?: 0)
     }.distinctUntilChanged()
 
     suspend fun updateRule(change: (Rule) -> Rule) {
@@ -29,16 +29,18 @@ class RuleStore(context: Context) {
             val r = change(readRule(p))
             p[ENABLED] = r.enabled
             p[PACKAGES] = r.packages
-            p[START] = r.startMinute
-            p[END] = r.endMinute
-            p[ALLOWANCE] = r.allowanceMinutes
-            p[BLOCK] = r.blockMinutes
+            p[NIGHT_START] = r.nightStart
+            p[NIGHT_END] = r.nightEnd
+            p[NIGHT_ALLOWANCE] = r.night.allowanceMinutes
+            p[NIGHT_BLOCK] = r.night.blockMinutes
+            p[DAY_ALLOWANCE] = r.day.allowanceMinutes
+            p[DAY_BLOCK] = r.day.blockMinutes
         }
     }
 
     suspend fun saveProgress(progress: Progress) {
         store.edit { p ->
-            p[WINDOW_START] = progress.windowStart
+            p[PERIOD_START] = progress.periodStart
             p[USED] = progress.usedMs
             p[BLOCKED_UNTIL] = progress.blockedUntil
         }
@@ -49,21 +51,23 @@ class RuleStore(context: Context) {
         return Rule(
             enabled = p[ENABLED] ?: d.enabled,
             packages = p[PACKAGES] ?: d.packages,
-            startMinute = p[START] ?: d.startMinute,
-            endMinute = p[END] ?: d.endMinute,
-            allowanceMinutes = p[ALLOWANCE] ?: d.allowanceMinutes,
-            blockMinutes = p[BLOCK] ?: d.blockMinutes,
+            nightStart = p[NIGHT_START] ?: d.nightStart,
+            nightEnd = p[NIGHT_END] ?: d.nightEnd,
+            night = Limit(p[NIGHT_ALLOWANCE] ?: d.night.allowanceMinutes, p[NIGHT_BLOCK] ?: d.night.blockMinutes),
+            day = Limit(p[DAY_ALLOWANCE] ?: d.day.allowanceMinutes, p[DAY_BLOCK] ?: d.day.blockMinutes),
         )
     }
 
     private companion object {
         val ENABLED = booleanPreferencesKey("enabled")
         val PACKAGES = stringSetPreferencesKey("packages")
-        val START = intPreferencesKey("start_minute")
-        val END = intPreferencesKey("end_minute")
-        val ALLOWANCE = intPreferencesKey("allowance_minutes")
-        val BLOCK = intPreferencesKey("block_minutes")
-        val WINDOW_START = longPreferencesKey("window_start")
+        val NIGHT_START = intPreferencesKey("start_minute")
+        val NIGHT_END = intPreferencesKey("end_minute")
+        val NIGHT_ALLOWANCE = intPreferencesKey("allowance_minutes")
+        val NIGHT_BLOCK = intPreferencesKey("block_minutes")
+        val DAY_ALLOWANCE = intPreferencesKey("day_allowance_minutes")
+        val DAY_BLOCK = intPreferencesKey("day_block_minutes")
+        val PERIOD_START = longPreferencesKey("window_start")
         val USED = longPreferencesKey("used_ms")
         val BLOCKED_UNTIL = longPreferencesKey("blocked_until")
     }
