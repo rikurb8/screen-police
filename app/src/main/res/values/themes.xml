@@ -1,7 +1,7 @@
 <resources>
-    <style name="Theme.ScreenPolice" parent="android:Theme.DeviceDefault.DayNight" >
-        <item name="android:windowActionBar">false</item>
-        <item name="android:windowNoTitle">true</item>
+    <!-- Always dark: the app is mostly looked at late in the evening. -->
+    <style name="Theme.ScreenPolice" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
     </style>
-    <color name="ic_background">#1B1F3B</color>
+    <color name="background">#0B0E1A</color>
 </resources>

@@ -111,7 +111,7 @@ class PoliceService : AccessibilityService() {
         var next = step.nextCheckMs
         if (phase == Phase.BLOCKED) {
             if (chosen.isNotEmpty()) {
-                close(chosen, now)
+                close(rule, chosen, now)
                 next = minOf(next, RECHECK_MS)
             }
         } else {
@@ -122,8 +122,14 @@ class PoliceService : AccessibilityService() {
         if (next != Long.MAX_VALUE) handler.postDelayed(check, next.coerceAtLeast(1))
     }
 
-    private fun close(chosen: List<Pair<AccessibilityWindowInfo, String>>, now: Long) {
-        blockScreen.show(appLabel(chosen.first().second), progress.blockedUntil)
+    private fun close(rule: Rule, chosen: List<Pair<AccessibilityWindowInfo, String>>, now: Long) {
+        val period = RuleEngine.periodAt(rule, ZonedDateTime.now())
+        blockScreen.show(
+            appLabel(chosen.first().second),
+            progress.blockedUntil,
+            RuleEngine.limitIn(rule, period).blockMs,
+            period.isNight,
+        )
         // Windows stay listed while they animate away: don't press Home again for the same one.
         if (now - lastHomeAt < RECHECK_MS) return
         lastHomeAt = now

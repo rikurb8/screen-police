@@ -1,6 +1,13 @@
 # Screen Police
 
-Android app that limits chosen apps at night: after a set amount of actual use they are blocked for a while, then allowed again. For personal use; not on Google Play. No internet permission.
+Android app that limits chosen apps, more strictly at night: after a set amount of actual use they are blocked for a while, then allowed again. For personal use; not on Google Play. No internet permission.
+
+| | When | Allowed use | Then blocked for |
+|---|---|---|---|
+| Night | 00:00-06:00 | 30 min | 10 min |
+| Day | The rest of the time | 1 h | 10 min |
+
+These are the defaults; all of them can be changed in the app. Each night and each day starts with its full allowed use.
 
 ## Install on the phone
 
@@ -10,11 +17,15 @@ Android app that limits chosen apps at night: after a set amount of actual use t
 4. App info > Battery > Unrestricted.
 5. Turn Auto Blocker back on.
 
-To update, download and open the newest APK the same way. Settings are kept.
+If the phone says "App not installed", Google Play Protect may be blocking it, because apps from a browser that ask for accessibility access count as high-risk. Install it from a computer instead, with USB debugging on:
+
+    adb install -r screen-police.apk
+
+To update, install the newest APK the same way. Settings are kept.
 
 Android's Advanced Protection must be off: on Android 17 it blocks accessibility access for apps like this one.
 
-For a quick check, set Allowed use and Then block for to 1 min, and From and Until to the same time (all day).
+For a quick check, set Allowed use and Then block for to 1 min, for the day or the night, whichever it is now.
 
 ## Build
 
@@ -29,6 +40,6 @@ Every push to `main` runs `.github/workflows/release.yml`: it tests, builds a si
 
 - `RuleEngine.kt`: the rule as pure functions, tested by `RuleEngineTest.kt` (`./gradlew testDebugUnitTest`)
 - `PoliceService.kt`: accessibility service that sees the visible apps, counts and blocks
-- `BlockScreen.kt`: the "Go to sleep" page
-- `RuleStore.kt`: saved settings and tonight's progress
-- `MainActivity.kt`: settings and app picker
+- `BlockScreen.kt`: the "Go to sleep" or "Take a break" page
+- `RuleStore.kt`: saved settings and current progress
+- `MainActivity.kt`, `RuleScreen.kt`, `AppPicker.kt`, `Theme.kt`: the app's own screens

@@ -1,22 +1,32 @@
 package dev.riku.screenpolice
 
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 const val MINUTE_MS = 60_000L
 
+/** After [allowanceMinutes] of use, the chosen apps are blocked for [blockMinutes]. */
+data class Limit(val allowanceMinutes: Int, val blockMinutes: Int) {
+    val allowanceMs get() = allowanceMinutes * MINUTE_MS
+    val blockMs get() = blockMinutes * MINUTE_MS
+}
+
 data class Rule(
     val enabled: Boolean = true,
     val packages: Set<String> = emptySet(),
-    /** Minutes after midnight. An end at or before the start is on the next day. */
-    val startMinute: Int = 0,
-    val endMinute: Int = 6 * 60,
-    val allowanceMinutes: Int = 30,
-    val blockMinutes: Int = 10,
+    /** Minutes after midnight. An end at or before the start is on the next day; equal means always night. */
+    val nightStart: Int = 0,
+    val nightEnd: Int = 6 * 60,
+    val night: Limit = Limit(30, 10),
+    val day: Limit = Limit(60, 10),
 )
 
-/** Tonight's progress. Times are epoch milliseconds; 0 means none. */
+/** One night or one day: [start] inclusive, [end] exclusive, as epoch milliseconds. */
+data class Period(val isNight: Boolean, val start: Long, val end: Long)
+
+/** Use in the period that began at [periodStart], and any running block. Epoch milliseconds; 0 means none. */
 data class Progress(
-    val windowStart: Long = 0,
+    val periodStart: Long = 0,
     val usedMs: Long = 0,
     val blockedUntil: Long = 0,
 )
@@ -33,61 +43,53 @@ data class Step(
 object RuleEngine {
     /**
      * Moves [progress] on to [now]. [usedSinceLastMs] is how long a chosen app was visible since the last step;
-     * [visible] is whether one is visible from now on.
+     * [visible] is whether one is visible from now on. Each night and each day starts with a full allowance, but a
+     * running block always runs to its end.
      */
     fun step(rule: Rule, progress: Progress, now: ZonedDateTime, usedSinceLastMs: Long, visible: Boolean): Step {
-        val nowMs = now.toInstant().toEpochMilli()
         if (!rule.enabled || rule.packages.isEmpty()) return Step(Phase.OFF, Progress(), Long.MAX_VALUE)
 
-        val window = windowAt(rule, now)
-            ?: return Step(Phase.OFF, Progress(), nextStart(rule, now) - nowMs)
-        val (start, end) = window
-        val allowanceMs = rule.allowanceMinutes * MINUTE_MS
-        val blockMs = rule.blockMinutes * MINUTE_MS
+        val nowMs = now.toInstant().toEpochMilli()
+        val period = periodAt(rule, now)
+        val limit = limitIn(rule, period)
 
-        var p = if (progress.windowStart == start) progress else Progress(windowStart = start)
-
-        if (p.blockedUntil > 0) {
-            // Never longer than one block, even when the clock was set back.
-            val until = minOf(p.blockedUntil, nowMs + blockMs, end)
-            if (nowMs < until) {
-                return Step(Phase.BLOCKED, p.copy(blockedUntil = until), until - nowMs)
-            }
-            p = Progress(windowStart = start)
-            // Time during the block is not use.
-            return allowed(p, allowanceMs, end - nowMs, visible)
+        if (progress.blockedUntil > nowMs) {
+            // Never longer than a whole block, even when the clock was set back.
+            val until = minOf(progress.blockedUntil, nowMs + maxOf(rule.day.blockMs, rule.night.blockMs))
+            return Step(Phase.BLOCKED, progress.copy(blockedUntil = until), until - nowMs)
         }
 
-        val used = p.usedMs + usedSinceLastMs.coerceIn(0, nowMs - start)
-        if (used >= allowanceMs) {
-            val until = minOf(nowMs + blockMs, end)
-            return Step(Phase.BLOCKED, Progress(start, 0, until), until - nowMs)
+        val used = when {
+            // A block just ended: time during it is not use.
+            progress.blockedUntil > 0 -> 0
+            progress.periodStart == period.start -> progress.usedMs + usedSinceLastMs.coerceAtLeast(0)
+            else -> usedSinceLastMs.coerceIn(0, nowMs - period.start)
         }
-        return allowed(p.copy(usedMs = used), allowanceMs, end - nowMs, visible)
+        if (used >= limit.allowanceMs) {
+            return Step(Phase.BLOCKED, Progress(period.start, 0, nowMs + limit.blockMs), limit.blockMs)
+        }
+        val untilEnd = period.end - nowMs
+        return Step(
+            Phase.ALLOWED,
+            Progress(period.start, used),
+            if (visible) minOf(limit.allowanceMs - used, untilEnd) else untilEnd,
+        )
     }
 
-    private fun allowed(p: Progress, allowanceMs: Long, untilEndMs: Long, visible: Boolean) = Step(
-        Phase.ALLOWED,
-        p,
-        if (visible) minOf(allowanceMs - p.usedMs, untilEndMs) else untilEndMs,
-    )
+    fun limitIn(rule: Rule, period: Period) = if (period.isNight) rule.night else rule.day
 
-    /** The active window containing [now], as start (inclusive) and end (exclusive), or null outside active hours. */
-    fun windowAt(rule: Rule, now: ZonedDateTime): Pair<Long, Long>? {
+    fun periodAt(rule: Rule, now: ZonedDateTime): Period {
         val nowMs = now.toInstant().toEpochMilli()
-        return listOf(-1L, 0L).map { windowStarting(rule, now, it) }.lastOrNull { nowMs >= it.first && nowMs < it.second }
+        // Two days back to two ahead always has a night on both sides of now.
+        val nights = (-2L..2L).map { nightStarting(rule, now, now.toLocalDate().plusDays(it)) }
+        nights.lastOrNull { nowMs >= it.start && nowMs < it.end }?.let { return it }
+        return Period(false, nights.last { it.end <= nowMs }.end, nights.first { it.start > nowMs }.start)
     }
 
-    private fun nextStart(rule: Rule, now: ZonedDateTime): Long {
-        val nowMs = now.toInstant().toEpochMilli()
-        return listOf(0L, 1L, 2L).map { windowStarting(rule, now, it).first }.first { it > nowMs }
-    }
-
-    private fun windowStarting(rule: Rule, now: ZonedDateTime, dayOffset: Long): Pair<Long, Long> {
-        val day = now.toLocalDate().plusDays(dayOffset)
-        val endDay = if (rule.endMinute <= rule.startMinute) day.plusDays(1) else day
-        fun at(date: java.time.LocalDate, minute: Int) =
+    private fun nightStarting(rule: Rule, now: ZonedDateTime, day: LocalDate): Period {
+        val endDay = if (rule.nightEnd <= rule.nightStart) day.plusDays(1) else day
+        fun at(date: LocalDate, minute: Int) =
             date.atTime(minute / 60, minute % 60).atZone(now.zone).toInstant().toEpochMilli()
-        return at(day, rule.startMinute) to at(endDay, rule.endMinute)
+        return Period(true, at(day, rule.nightStart), at(endDay, rule.nightEnd))
     }
 }
