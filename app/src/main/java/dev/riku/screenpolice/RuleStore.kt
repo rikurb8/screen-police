@@ -21,7 +21,7 @@ class RuleStore(context: Context) {
     val rule: Flow<Rule> = store.data.map(::readRule).distinctUntilChanged()
 
     val progress: Flow<Progress> = store.data.map { p ->
-        Progress(p[PERIOD_START] ?: 0, p[USED] ?: 0, p[BLOCKED_UNTIL] ?: 0)
+        Progress(p[PERIOD_START] ?: 0, p[USED] ?: 0, p[BLOCKED_UNTIL] ?: 0, p[BLOCK_MS] ?: 0)
     }.distinctUntilChanged()
 
     suspend fun updateRule(change: (Rule) -> Rule) {
@@ -43,6 +43,7 @@ class RuleStore(context: Context) {
             p[PERIOD_START] = progress.periodStart
             p[USED] = progress.usedMs
             p[BLOCKED_UNTIL] = progress.blockedUntil
+            p[BLOCK_MS] = progress.blockMs
         }
     }
 
@@ -70,5 +71,6 @@ class RuleStore(context: Context) {
         val PERIOD_START = longPreferencesKey("window_start")
         val USED = longPreferencesKey("used_ms")
         val BLOCKED_UNTIL = longPreferencesKey("blocked_until")
+        val BLOCK_MS = longPreferencesKey("block_ms")
     }
 }

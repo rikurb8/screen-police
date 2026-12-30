@@ -138,4 +138,74 @@ class RuleEngineTest {
         assertEquals(blocked.blockedUntil, on.progress.blockedUntil)
         assertEquals(min(4), on.nextCheckMs)
     }
+
+    @Test fun `moving the night start and back keeps use and still blocks`() {
+        val later = rule.copy(nightStart = 4 * 60)
+        val changed = RuleEngine.changeRule(rule, later, Progress(night, min(29)), at("2026-01-10T03:00"), 0, true)
+        val byDay = RuleEngine.step(later, changed, at("2026-01-10T03:00"), 0, true)
+        assertEquals(Phase.ALLOWED, byDay.phase)
+        assertEquals(Progress(ms("2026-01-09T06:00"), min(29)), byDay.progress)
+
+        val back = RuleEngine.changeRule(later, rule, byDay.progress, at("2026-01-10T03:00"), 0, true)
+        val byNight = RuleEngine.step(rule, back, at("2026-01-10T03:00"), 0, true)
+        assertEquals(Phase.ALLOWED, byNight.phase)
+        assertEquals(Progress(night, min(29)), byNight.progress)
+        assertEquals(min(1), byNight.nextCheckMs)
+
+        val blocked = RuleEngine.step(rule, byNight.progress, at("2026-01-10T03:01"), min(1), true)
+        assertEquals(Phase.BLOCKED, blocked.phase)
+        assertEquals(ms("2026-01-10T03:11"), blocked.progress.blockedUntil)
+    }
+
+    @Test fun `moving the night start by a minute keeps use`() {
+        val moved = rule.copy(nightStart = 1)
+        val changed = RuleEngine.changeRule(rule, moved, Progress(night, min(29)), at("2026-01-10T03:00"), 0, true)
+        val s = RuleEngine.step(moved, changed, at("2026-01-10T03:00"), 0, true)
+        assertEquals(Phase.ALLOWED, s.phase)
+        assertEquals(Progress(ms("2026-01-10T00:01"), min(29)), s.progress)
+        assertEquals(min(1), s.nextCheckMs)
+    }
+
+    @Test fun `a real boundary after changing the hours gives a full allowance`() {
+        val later = rule.copy(nightStart = 60)
+        val changed = RuleEngine.changeRule(rule, later, Progress(night, min(29)), at("2026-01-10T03:00"), 0, true)
+        val s = RuleEngine.step(later, changed, at("2026-01-10T06:00"), 0, true)
+        assertEquals(Phase.ALLOWED, s.phase)
+        assertEquals(Progress(day, 0), s.progress)
+    }
+
+    @Test fun `lowering the block time keeps a running block and applies to the next`() {
+        val started = step(Progress(night, min(29)), "2026-01-10T03:00", min(1))
+        assertEquals(Phase.BLOCKED, started.phase)
+        assertEquals(min(10), started.progress.blockMs)
+        assertEquals(ms("2026-01-10T03:10"), started.progress.blockedUntil)
+
+        val lower = rule.copy(night = Limit(30, 1), day = Limit(60, 1))
+        val changed = RuleEngine.changeRule(rule, lower, started.progress, at("2026-01-10T03:01"), 0, true)
+        val running = RuleEngine.step(lower, changed, at("2026-01-10T03:01"), 0, true)
+        assertEquals(Phase.BLOCKED, running.phase)
+        assertEquals(ms("2026-01-10T03:10"), running.progress.blockedUntil)
+        assertEquals(min(9), running.nextCheckMs)
+        assertEquals(Phase.BLOCKED, RuleEngine.step(lower, running.progress, at("2026-01-10T03:09"), 0, true).phase)
+
+        val after = RuleEngine.step(lower, running.progress, at("2026-01-10T03:10"), 0, true)
+        assertEquals(Phase.ALLOWED, after.phase)
+        assertEquals(Progress(night, 0), after.progress)
+        val next = RuleEngine.step(lower, Progress(night, min(29)), at("2026-01-10T03:20"), min(1), true)
+        assertEquals(ms("2026-01-10T03:21"), next.progress.blockedUntil)
+        assertEquals(min(1), next.progress.blockMs)
+
+        val back = RuleEngine.changeRule(rule, lower, started.progress, at("2026-01-10T01:00"), 0, true)
+        val clockBack = RuleEngine.step(lower, back, at("2026-01-10T01:00"), 0, true)
+        assertEquals(Phase.BLOCKED, clockBack.phase)
+        assertEquals(min(10), clockBack.nextCheckMs)
+    }
+
+    @Test fun `an old saved block without a length keeps its saved end`() {
+        val old = Progress(night, 0, ms("2026-01-10T03:10"))
+        val s = step(old, "2026-01-10T03:05")
+        assertEquals(Phase.BLOCKED, s.phase)
+        assertEquals(ms("2026-01-10T03:10"), s.progress.blockedUntil)
+        assertEquals(min(5), s.nextCheckMs)
+    }
 }

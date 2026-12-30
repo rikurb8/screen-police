@@ -173,7 +173,7 @@ private fun Status(rule: Rule, progress: Progress) {
         Phase.ALLOWED -> limit.allowanceMs - step.progress.usedMs
         Phase.BLOCKED -> step.progress.blockedUntil - nowMs
     }
-    val whole = if (step.phase == Phase.BLOCKED) limit.blockMs else limit.allowanceMs
+    val whole = if (step.phase == Phase.BLOCKED) RuleEngine.blockLength(rule, step.progress) else limit.allowanceMs
     val accent = if (step.phase == Phase.BLOCKED) Blocked else if (period.isNight) Night else Day
     val fraction by animateFloatAsState((left.toFloat() / whole).coerceIn(0f, 1f))
     val track = MaterialTheme.colorScheme.surfaceVariant
