@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Screen Police</string>
+    <string name="service_description">Sees which app is on screen, so it can close the apps you chose when your night-time limit is used up. It does not store or send what is on your screen.</string>
+</resources>
