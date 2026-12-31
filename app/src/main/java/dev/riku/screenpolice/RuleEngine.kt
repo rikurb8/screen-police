@@ -29,6 +29,8 @@ data class Progress(
     val periodStart: Long = 0,
     val usedMs: Long = 0,
     val blockedUntil: Long = 0,
+    /** Length of the running block; 0 for a block saved before lengths were stored. */
+    val blockMs: Long = 0,
 )
 
 enum class Phase { OFF, ALLOWED, BLOCKED }
@@ -47,7 +49,7 @@ object RuleEngine {
      * running block always runs to its end.
      */
     fun step(rule: Rule, progress: Progress, now: ZonedDateTime, usedSinceLastMs: Long, visible: Boolean): Step {
-        if (!rule.enabled || rule.packages.isEmpty()) return Step(Phase.OFF, Progress(), Long.MAX_VALUE)
+        if (!rule.enabled || rule.packages.isEmpty()) return Step(Phase.OFF, progress, Long.MAX_VALUE)
 
         val nowMs = now.toInstant().toEpochMilli()
         val period = periodAt(rule, now)
@@ -55,7 +57,7 @@ object RuleEngine {
 
         if (progress.blockedUntil > nowMs) {
             // Never longer than a whole block, even when the clock was set back.
-            val until = minOf(progress.blockedUntil, nowMs + maxOf(rule.day.blockMs, rule.night.blockMs))
+            val until = minOf(progress.blockedUntil, nowMs + blockLength(rule, progress))
             return Step(Phase.BLOCKED, progress.copy(blockedUntil = until), until - nowMs)
         }
 
@@ -66,7 +68,7 @@ object RuleEngine {
             else -> usedSinceLastMs.coerceIn(0, nowMs - period.start)
         }
         if (used >= limit.allowanceMs) {
-            return Step(Phase.BLOCKED, Progress(period.start, 0, nowMs + limit.blockMs), limit.blockMs)
+            return Step(Phase.BLOCKED, Progress(period.start, 0, nowMs + limit.blockMs, limit.blockMs), limit.blockMs)
         }
         val untilEnd = period.end - nowMs
         return Step(
@@ -75,6 +77,26 @@ object RuleEngine {
             if (visible) minOf(limit.allowanceMs - used, untilEnd) else untilEnd,
         )
     }
+
+    /**
+     * Brings [progress] up to [now] with [oldRule], then keeps its use in the period running under [newRule].
+     * Older progress and a block begun in an earlier period are left to [step].
+     */
+    fun changeRule(
+        oldRule: Rule,
+        newRule: Rule,
+        progress: Progress,
+        now: ZonedDateTime,
+        usedSinceLastMs: Long,
+        visible: Boolean,
+    ): Progress {
+        val stepped = step(oldRule, progress, now, usedSinceLastMs, visible).progress
+        if (stepped.periodStart != periodAt(oldRule, now).start) return stepped
+        return stepped.copy(periodStart = periodAt(newRule, now).start)
+    }
+
+    fun blockLength(rule: Rule, progress: Progress): Long =
+        if (progress.blockMs > 0) progress.blockMs else maxOf(rule.day.blockMs, rule.night.blockMs)
 
     fun limitIn(rule: Rule, period: Period) = if (period.isNight) rule.night else rule.day
 
