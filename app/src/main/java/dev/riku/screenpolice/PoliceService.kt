@@ -35,6 +35,8 @@ class PoliceService : AccessibilityService() {
 
     /** Null until loaded: nothing is counted or blocked before that. */
     private var rule: Rule? = null
+    /** The rule before the latest change, until [refresh] moves progress across. */
+    private var oldRule: Rule? = null
     private var progress = Progress()
     private var phase = Phase.OFF
 
@@ -66,8 +68,10 @@ class PoliceService : AccessibilityService() {
         scope.launch { for (p in saves) store.saveProgress(p) }
         scope.launch {
             progress = store.progress.first()
-            store.rule.collect {
-                rule = it
+            store.rule.collect { newRule ->
+                val previous = rule
+                if (previous != null && previous != newRule) oldRule = previous
+                rule = newRule
                 refresh()
             }
         }
@@ -100,7 +104,16 @@ class PoliceService : AccessibilityService() {
         val used = countingSince?.let { now - it } ?: 0
         countingSince = if (chosen.isEmpty()) null else now
 
-        val step = RuleEngine.step(rule, progress, ZonedDateTime.now(), used, chosen.isNotEmpty())
+        val nowTime = ZonedDateTime.now()
+        val visible = chosen.isNotEmpty()
+        val previousRule = oldRule
+        oldRule = null
+        val current = if (previousRule != null) {
+            RuleEngine.changeRule(previousRule, rule, progress, nowTime, used, visible)
+        } else {
+            progress
+        }
+        val step = RuleEngine.step(rule, current, nowTime, if (previousRule != null) 0 else used, visible)
         if (step.phase != phase) Log.i(TAG, "$phase -> ${step.phase}")
         phase = step.phase
         if (step.progress != progress) {
@@ -127,7 +140,7 @@ class PoliceService : AccessibilityService() {
         blockScreen.show(
             appLabel(chosen.first().second),
             progress.blockedUntil,
-            RuleEngine.limitIn(rule, period).blockMs,
+            RuleEngine.blockLength(rule, progress),
             period.isNight,
         )
         // Windows stay listed while they animate away: don't press Home again for the same one.
