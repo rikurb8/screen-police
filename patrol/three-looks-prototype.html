@@ -1,0 +1,229 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: which retro look should Screen Police have? Three variants of the app's two screens. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Screen Police looks</title>
+<style>
+@font-face{font-family:DM;src:url(data:font/woff2;base64,@@DM@@) format("woff2")}
+@font-face{font-family:PS;src:url(data:font/woff2;base64,@@PS@@) format("woff2")}
+*{box-sizing:border-box;margin:0}
+body{background:#77756e;color:#111;font:14px/1.45 DM,monospace;padding:16px;min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;border-radius:0}
+button:focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-bottom:14px}
+.seg{display:flex;background:#fff;border:2px solid #111}.seg button{padding:9px 13px;border-right:2px solid #111}.seg button:last-child{border:0}.seg [aria-pressed=true]{background:#111;color:#fff}
+.note{max-width:640px;margin:0 auto 16px;text-align:center;color:#111}.note b{font-weight:400;background:#111;color:#fff;padding:1px 6px}
+.stage{display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+figure{width:var(--w)}figcaption{text-align:center;padding-top:8px}
+.clip{width:var(--w);height:calc(var(--w)*2.1667);overflow:hidden;border:4px solid #111;border-radius:26px;background:#000}
+.ph{width:360px;height:780px;transform:scale(var(--k));transform-origin:0 0;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.pick{display:block;margin:18px auto 0;background:#111;color:#fff;padding:13px 20px}.sent{text-align:center;margin-top:8px;min-height:1.5em}
+svg{display:block;shape-rendering:crispEdges}
+.stat{height:30px;flex:none;padding:9px 20px 0;display:flex;justify-content:space-between;font-size:11px}
+
+/* ---------- A */
+.a{--bg:#0b0a09;--ink:#ece6d8;--hot:#ff6a1a;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.2}
+.a.day{--bg:#e9e2d0;--ink:#12100d;--hot:#12100d}
+.a .r{border-top:3px solid var(--ink)}
+.a header{display:flex;justify-content:space-between;align-items:center;padding:8px 0 10px 14px;font-size:22px}
+.a .tog{display:flex;border:3px solid var(--ink);border-right:0;font-size:16px}.a .tog button{height:44px;padding:0 11px}.a .tog [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.a .st{padding:12px 14px 14px}.a .st.lock{background:#d8500f;color:#0b0a09;--ink:#0b0a09;--hot:#0b0a09}
+.a.day .st.lock{background:#ff6a1a}
+.a .sp{display:flex;justify-content:space-between}
+.a .big{font-size:104px;line-height:.9;color:var(--hot);margin:8px 0 6px -4px;white-space:nowrap}
+.cells{display:grid;gap:3px;margin-top:10px}.cells i{height:14px;background:var(--hot)}.cells i.u{background:none;box-shadow:inset 0 0 0 2px var(--hot);opacity:.38}
+.a .apps{display:flex;justify-content:space-between;align-items:center;width:100%;padding:0 14px;height:58px;text-align:left}
+.a .g{display:grid;grid-template-columns:1fr 1fr}.a .g>*+*{border-left:3px solid var(--ink)}
+.a .h{padding:9px 14px;background:var(--ink);color:var(--bg)}.a .g .h+.h{border-left-color:var(--bg)}
+.a .lab{padding:10px 14px 7px;border-top:3px solid var(--ink)}
+.a .v{height:52px;display:flex;align-items:center;padding:0 14px;border-top:0}
+.step{display:grid;grid-template-columns:48px 1fr 48px;height:50px}.step button{font-size:22px}.step button:disabled{opacity:.3}.step span{display:grid;place-items:center;font-size:22px}
+.a .step{border-top:3px solid var(--ink);height:60px}.a .cells{margin-top:14px}.a .cells i{height:24px}.a .v{height:58px}.a .lab{padding:12px 14px 9px}
+.haz{height:34px;flex:none;background:repeating-linear-gradient(135deg,#0b0a09 0 17px,transparent 17px 34px)}
+.ab{background:#ff6a1a;color:#0b0a09}.ab.nt{background:#d8500f}
+.ab h2{font-weight:400;font-size:55px;line-height:.92;padding:16px 16px 0}.ab p{padding:10px 16px 0;font-size:16px}
+.ab .big{font-size:104px;line-height:.9;padding:0 12px}.ab .low{margin-top:auto}
+.ab .cop{display:flex;align-items:flex-end;justify-content:center;gap:0;margin-top:auto}
+.ab .ok{display:block;width:100%;height:76px;background:#0b0a09;color:#ece6d8;font-size:22px}
+.ab .cells{margin:10px 16px 16px;--hot:#0b0a09}
+
+/* ---------- B */
+.b{background:#0c1030;color:#fff1d6;font-size:15px;line-height:1.35}.b.day{background:#2f6fd0}
+.b .hud{display:flex;justify-content:space-between;padding:10px 16px 0;font:10px/1.9 PS}.b .hud div:last-child{text-align:right}.b .hud em{font-style:normal;color:#ffc400}
+.b .scene{position:relative;height:262px;flex:none;overflow:hidden}.b .scene>*{position:absolute}
+.box{background:#05060f;border:4px solid #fff1d6;box-shadow:inset 0 0 0 3px #05060f,inset 0 0 0 5px #fff1d6;padding:16px 18px;color:#fff1d6}
+.b .box{margin:0 10px;position:relative}
+.hp{display:flex;gap:3px;height:16px;margin:10px 0 0}.hp i{flex:1;background:#ffc400}.hp i.u{background:#3a3550}
+.b menu{list-style:none;padding:14px 10px;flex:1;background:#05060f;margin-top:14px;border-top:4px solid #fff1d6}
+.b menu>button{display:flex;width:100%;min-height:46px;align-items:center;gap:10px;text-align:left;padding:0 8px}.b menu>button span:last-child{margin-left:auto}
+.b .cur{width:12px;color:#ffc400}.b .sub{padding:0 8px 6px 30px}.b .sub div{display:flex;align-items:center;justify-content:space-between}.b .sub .step{width:176px;height:46px}.b .sub .step button{color:#ffc400}
+.b a{color:#ffc400}
+.bb{background:#0c1030;color:#fff1d6;font-size:16px}
+.bb .lights{display:flex;height:96px;flex:none}.bb .lights i{flex:1;background:#b3122e}.bb .lights i+i{background:#1c3fd0}
+@media (prefers-reduced-motion:no-preference){.bb .lights i{animation:sir 2.4s steps(1) infinite}.bb .lights i+i{animation-delay:-1.2s}@keyframes sir{0%{opacity:1}50%{opacity:.28}}}
+.bb h2{font:20px/1.6 PS;text-align:center;padding:26px 10px 0}
+.bb .pair{display:flex;justify-content:center;align-items:flex-end;margin-top:auto}
+.bb .box{margin:0 10px 12px;min-height:128px}.bb .ok{margin:0 10px 22px;height:60px;background:#ffc400;color:#05060f;font-size:18px}
+.bb .clock{font:38px/1 PS;text-align:center;color:#ffc400;padding-top:16px}
+
+/* ---------- C */
+.c{background:#191611;color:#1b1813;font-size:15px;line-height:1.35}.c .stat{color:#cdb98c}.c.day{background:#4a4638}.c.day .stat{color:#f1ead6}
+.pap{background:#cdb98c;margin:10px 16px 0;padding:18px 18px 22px;flex:1;position:relative;
+ clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),95% 100%,90% calc(100% - 10px),85% 100%,80% calc(100% - 10px),75% 100%,70% calc(100% - 10px),65% 100%,60% calc(100% - 10px),55% 100%,50% calc(100% - 10px),45% 100%,40% calc(100% - 10px),35% 100%,30% calc(100% - 10px),25% 100%,20% calc(100% - 10px),15% 100%,10% calc(100% - 10px),5% 100%,0 calc(100% - 10px));margin-bottom:18px}
+.day .pap{background:#f1ead6}
+.pap .top{text-align:center;border-bottom:2px dashed;padding-bottom:12px}.pap .top b{font-weight:400;font-size:22px;display:block}
+.pap .num{font-size:88px;line-height:1;text-align:center;letter-spacing:-.02em;margin:10px 0 2px}
+.pap .l{display:flex;align-items:center;min-height:32px;gap:6px}.pap .l u{flex:1;border-bottom:2px dotted;text-decoration:none;opacity:.55}
+.pap .l.t{min-height:44px}.pap .sb{width:40px;height:44px;font-size:22px}.pap .l .n{min-width:60px;text-align:center}
+.pap h3{font-weight:400;border-top:2px dashed;margin-top:8px;padding-top:10px}
+.stamp{position:absolute;color:#a3241a;border:4px solid;padding:3px 10px;font-size:33px;transform:rotate(-11deg);opacity:.86;line-height:1.1}
+.bars{display:flex;height:64px;margin-top:10px;position:relative}.bars i{background:#1b1813;height:100%}
+.pap .ok{width:100%;height:58px;background:#1b1813;color:#f1ead6;font-size:18px;margin-top:16px}
+</style></head><body>
+<div class="bar"><div class="seg" id="vs" role="group" aria-label="Direction"></div><div class="seg" id="ss" role="group" aria-label="Situation"></div></div>
+<p class="note" id="note"></p><div class="stage" id="stage"></div>
+<button class="pick" id="pick"></button><p class="sent" id="sent" role="status"></p>
+<script>
+const COP=`
+......KKKKKKKK......
+....KKNNNNNNNNKK....
+...KNNNNYYYYNNNNK...
+..KNNNNNYYYYNNNNNK..
+..KNNNNNYYYYNNNNNK..
+..KNNNNNNYYNNNNNNK..
+..KKKKKKKKKKKKKKKK..
+.KKKKKKKKKKKKKKKKKK.
+...KSSSSSSSSSSSSK...
+..KKVVVVVVVVVVVVKK..
+..KSVWWVVVVVWWVVSK..
+..KSVVVVVKKVVVVVSK..
+...KSSSSSDDSSSSSK...
+...KSSSSSSSSSSSSK...
+...KSSSKKKKKKSSSK...
+....KSSSSSSSSSSK....
+.....KKSSSSSSKK.....
+...KKNNKSSSSKNNKK...
+..KNNNNNKKKKNNNNNK..
+.KNNNNNNNKKNNNNNNNK.
+.KNNYYYNNKKNNNNNNNK.
+KNNNYYYNNKKNNYYYYNNK
+KNNNYYYNNKKNNNNNNNNK
+KNNNNYNNNKKNNNNNNNNK`;
+const HAND=`
+....KK.KK....
+...KWWKWWKK..
+.KKKWWKWWKWK.
+KWWKWWKWWKWK.
+KWWKWWKWWKWK.
+KWWKWWKWWKWKK
+KWWWWWWWWWKWK
+KWWWWWWWWWWWK
+KWWWWWWWWWWK.
+.KWWWWWWWWK..
+..KWWWWWWK...
+..KKKKKKKK...
+..KNNNNNNK...
+..KNNNNNNK...
+..KNNNNNNK...`;
+const MOON=`
+...YYYY.
+.YYYY...
+.YYY....
+YYY.....
+YYY.....
+YYYY...Y
+.YYYYYYY
+..YYYYY.`;
+const SUN=`
+....Y....
+.Y.....Y.
+...YYY...
+..YYYYY..
+Y.YYYYY.Y
+..YYYYY..
+...YYY...
+.Y.....Y.
+....Y....`;
+const FULL={K:"#05060f",N:"#2447c8",Y:"#ffc400",W:"#fff1d6",S:"#e0a070",D:"#b87848",V:"#d3203f"};
+const DUO={K:"#0b0a09",N:"#0b0a09",Y:"#ece6d8",W:"#ece6d8",S:"#ece6d8",D:"#0b0a09",V:"#0b0a09"};
+function px(map,pal,s){const rows=map.trim().split("\n"),w=Math.max(...rows.map(r=>r.length));let o="";
+ rows.forEach((r,y)=>{for(let x=0;x<r.length;){const c=r[x];let n=1;while(r[x+n]===c)n++;if(pal[c])o+=`<rect x="${x}" y="${y}" width="${n}" height="1" fill="${pal[c]}"/>`;x+=n}});
+ return `<svg aria-hidden="true" width="${w*s}" height="${rows.length*s}" viewBox="0 0 ${w} ${rows.length}">${o}</svg>`}
+// brutalist version: outline of light pixels on the slab
+const DUOW={...DUO,N:"#0b0a09"};
+
+const S={v:"A",s:"night",on:true,left:{night:1600,day:2712,blocked:522},night:{use:30,block:10},day:{use:60,block:10},open:"night"};
+const NAMES={A:"Hard time",B:"Patrol",C:"Citation"};
+const NOTES={A:"<b>A</b> Brutalist first. One giant clock, one square per minute left, every setting on one screen. The cop only appears when you are caught.",
+B:"<b>B</b> Retro game. The cop is always on screen and talks to you; settings are a game menu.",
+C:"<b>C</b> Paperwork. The app is your police record, and a block is a ticket whose barcode runs out."};
+const CH=[1,2,5,10,15,20,25,30,45,60,90,120,180,240];
+const P=()=>S.s==="day"?"day":"night", N=()=>P()==="night", two=n=>String(n).padStart(2,"0");
+const fmt=s=>two(Math.floor(s/60))+":"+two(s%60);
+const left=()=>S.s==="blocked"?S.left.blocked:Math.min(S.left[P()],S[P()].use*60);
+function step(p,k){const v=S[p][k],lo=CH.filter(c=>c<v).pop(),hi=CH.find(c=>c>v),n=`${p} ${k==="use"?"allowed use":"block"}`;
+ return [`<button data-set="${p},${k},${lo}" ${lo?"":"disabled"} aria-label="${n}: less">−</button>`,v,`<button data-set="${p},${k},${hi}" ${hi?"":"disabled"} aria-label="${n}: more">+</button>`]}
+const stepper=(p,k)=>{const[a,v,b]=step(p,k);return `<div class="step">${a}<span>${v}</span>${b}</div>`};
+function cells(sec,total){const per=total>60?5:1,n=Math.ceil(total/per),on=Math.ceil(sec/60/per),cols=n<=10?10:15;
+ return `<div class="cells" style="grid-template-columns:repeat(${cols},1fr)">${Array.from({length:n},(_,i)=>`<i class="${i<on?"":"u"}"></i>`).join("")}</div>`}
+const stat=()=>`<div class="stat"><span>${N()?"01:12":"14:12"}</span><span>86%</span></div>`;
+const toggle=()=>`<div class="tog" role="group" aria-label="Limits"><button data-on="1" aria-pressed="${S.on}">ON</button><button data-on="" aria-pressed="${!S.on}">OFF</button></div>`;
+
+const V={
+A:{app(){const l=S.s==="blocked",p=P();return `<div class="ph a ${N()?"":"day"}">${stat()}
+ <header>SCREEN POLICE${toggle()}</header>
+ <div class="r st ${l?"lock":""}"><div class="sp"><span>${l?"LOCKED":p==="night"?"NIGHT":"DAY"}</span><span>UNTIL ${l?"01:21":p==="night"?"06:00":"00:00"}</span></div>
+ <div class="big">${S.on?fmt(left()):"--:--"}</div><div>${l?"TO SERVE":"OF USE LEFT"}</div>${cells(left(),l?10:S[p].use)}</div>
+ <button class="r apps"><span>X, INSTAGRAM</span><span>EDIT &gt;</span></button>
+ <div class="g r"><div class="h">NIGHT</div><div class="h">DAY</div></div>
+ <div class="g"><button class="v">00:00-06:00</button><div class="v">THE REST</div></div>
+ <div class="lab">MINUTES ALLOWED</div><div class="g">${stepper("night","use")}${stepper("day","use")}</div>
+ <div class="lab">THEN MINUTES LOCKED</div><div class="g">${stepper("night","block")}${stepper("day","block")}</div><div class="r"></div></div>`},
+ block(){return `<div class="ph ab ${N()?"nt":""}"><div class="haz"></div>
+ <h2>${N()?"GO TO<br>SLEEP.":"TAKE A<br>BREAK."}</h2><p>X IS LOCKED.</p>
+ <div class="cop">${px(COP,DUO,11)}<div style="margin:0 0 66px -8px">${px(HAND,DUO,8)}</div></div>
+ <div style="border-top:4px solid #0b0a09;padding-top:12px"><div class="big">${fmt(S.left.blocked)}</div>${cells(S.left.blocked,10)}</div>
+ <button class="ok">${N()?"GOOD NIGHT":"OK"}</button></div>`}},
+B:{app(){const l=S.s==="blocked",p=P(),m=Math.ceil(left()/60);
+ const sky=[40,70,52,96,64,84,48,110,58,76,44,90].map((h,i)=>`<rect x="${i*30}" y="${120-h}" width="30" height="${h}" fill="${N()?"#1b2260":"#1f4f9e"}"/>${N()?[0,1,2].map(j=>(i*7+j*5)%3?`<rect x="${i*30+6+j*8}" y="${130-h+((i+j)%4)*14}" width="4" height="6" fill="#ffc400" opacity=".75"/>`:"").join(""):""}`).join("");
+ const line=l?`Not so fast. ${fmt(left())} to go.`:N()?`${m} minutes of scrolling left. Then I step in.`:`Afternoon. You have ${m} minutes. Use them well.`;
+ const row=(id,a,b)=>`<button data-open="${id}" aria-expanded="${S.open===id}"><span class="cur">${S.open===id?"▶":""}</span><span>${a}</span><span>${b}</span></button>`;
+ const sub=id=>S.open===id?`<div class="sub"><div>Allowed ${stepper(id,"use")}</div><div>Locked ${stepper(id,"block")}</div></div>`:"";
+ return `<div class="ph b ${N()?"":"day"}">${stat()}<div class="hud"><div><em>TIME</em><br>${fmt(left())}</div><div><em>${l?"LOCKED":N()?"NIGHT":"DAY"}</em><br>${l?"01:21":N()?"06:00":"00:00"}</div></div>
+ <div class="scene"><div style="right:34px;top:10px">${px(N()?MOON:SUN,{Y:"#ffc400"},6)}</div><svg style="bottom:0;left:0" width="360" height="120">${sky}</svg><div style="left:84px;bottom:0">${px(COP,FULL,9)}</div>${l?`<div style="left:252px;bottom:22px">${px(HAND,FULL,7)}</div>`:""}</div>
+ <div class="box">${line}<div class="hp">${Array.from({length:15},(_,i)=>`<i class="${i<Math.ceil(left()/60/(l?10:S[p].use)*15)?"":"u"}"></i>`).join("")}</div></div>
+ <menu>${row("apps","Wanted","X, Instagram")}${row("night","Night 00:00-06:00",S.night.use+"/"+S.night.block)}${sub("night")}${row("day","Day",S.day.use+"/"+S.day.block)}${sub("day")}${row("duty","On duty",S.on?"YES":"NO")}</menu></div>`},
+ block(){return `<div class="ph bb"><div class="lights"><i></i><i></i></div><h2>STOP RIGHT<br>THERE!</h2><div class="clock">${fmt(S.left.blocked)}</div>
+ <div class="pair">${px(COP,FULL,11)}<div style="margin:0 0 50px -8px">${px(HAND,FULL,9)}</div></div>
+ <div class="box">${N()?"X is off limits. It is past one in the morning. Go to bed.":"X is off limits for a bit. Stretch your legs."}</div><button class="ok">${N()?"▶ GO TO BED":"▶ MOVE ALONG"}</button></div>`}},
+C:{app(){const l=S.s==="blocked",p=P(),L=(a,b)=>`<div class="l">${a}<u></u>${b}</div>`,T=(a,pp,k)=>{const[x,v,y]=step(pp,k);return `<div class="l t">${a}<u></u>${x}<span class="n">${v} min</span>${y}</div>`};
+ return `<div class="ph c ${N()?"":"day"}">${stat()}<div class="pap"><div class="top"><b>SCREEN POLICE</b>Record of use, 31 Dec</div>
+ <div class="num">${fmt(left())}</div><div style="text-align:center">${l?"left of sentence":"left, "+(N()?"night until 06:00":"day until 00:00")}</div>
+ <h3>Suspects</h3><button class="l" style="width:100%">X, Instagram<u></u>change</button>
+ <h3>Night, 00:00-06:00</h3>${T("Allowed","night","use")}${T("Sentence","night","block")}
+ <h3>Day, the rest</h3>${T("Allowed","day","use")}${T("Sentence","day","block")}
+ <div class="stamp" style="right:22px;bottom:${l?44:40}px">${l?"LOCKED":"ON DUTY"}</div></div></div>`},
+ block(){const f=S.left.blocked/600;let b="",x=0,i=0;while(x<100){const w=[1.2,.6,2,.9,1.5][i%5];b+=`<i style="width:${w}%;margin-right:${[.8,1.4,.7,1][i%4]}%;${x/100<f?"":"opacity:.12"}"></i>`;x+=w+[.8,1.4,.7,1][i%4];i++}
+ const L=(a,b)=>`<div class="l">${a}<u></u>${b}</div>`;
+ return `<div class="ph c ${N()?"":"day"}"><div class="pap" style="margin-top:26px"><div style="margin:0 0 10px 12px">${px(COP,{...FULL,K:"#1b1813",N:"#1b1813",S:"#00000000",D:"#1b1813",V:"#1b1813",Y:"#cdb98c",W:"#cdb98c"},5)}</div>
+ <div class="top"><b>CITATION</b>No. 0042</div><div style="padding-top:8px">${L("Offender","X")}${L("Offence",N()?"scrolling at 01:11":"scrolling too long")}${L("Sentence","10 min")}${L("Release",N()?"01:21":"14:21")}</div>
+ <div class="num">${fmt(S.left.blocked)}</div><div class="bars">${b}</div><p style="text-align:center;padding-top:16px;font-size:22px">${N()?"Go to sleep.":"Take a break."}</p>
+ <button class="ok">${N()?"Accept and sleep":"Accept"}</button><div class="stamp" style="right:20px;top:54px">GUILTY</div></div></div>`}}};
+
+const $=id=>document.getElementById(id);
+function draw(){
+ $("vs").innerHTML=Object.keys(V).map(k=>`<button data-v="${k}" aria-pressed="${k===S.v}">${k} ${NAMES[k]}</button>`).join("");
+ $("ss").innerHTML=[["night","Night"],["day","Day"],["blocked","Blocked"]].map(([k,n])=>`<button data-s="${k}" aria-pressed="${k===S.s}">${n}</button>`).join("");
+ $("note").innerHTML=NOTES[S.v];$("pick").textContent=`Build ${S.v}: ${NAMES[S.v]}`;
+ const W=innerWidth-32,w=Math.max(230,Math.min(360,W>=500?(W-22)/2:W));const st=document.documentElement.style;st.setProperty("--w",w+"px");st.setProperty("--k",(w-8)/360);
+ screens()}
+function screens(){const f=document.activeElement?.getAttribute?.("aria-label");
+ $("stage").innerHTML=`<figure><div class="clip">${V[S.v].app()}</div><figcaption>The app</figcaption></figure><figure><div class="clip">${V[S.v].block()}</div><figcaption>When you open X during a block</figcaption></figure>`;
+ if(f)document.querySelector(`[aria-label="${f}"]`)?.focus()}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.v){S.v=d.v;draw()}else if(d.s){S.s=d.s;draw()}else if(d.set){const[p,k,v]=d.set.split(",");if(+v)S[p][k]=+v;screens()}else if("on" in d){S.on=!!d.on;screens()}else if(d.open){if(d.open==="duty")S.on=!S.on;else S.open=S.open===d.open?"":d.open;screens()}
+ else if(b.id==="pick")pi.send({build:S.v,name:NAMES[S.v]}).then(()=>$("sent").textContent="Sent. I'll build it from here.",()=>$("sent").textContent=`Couldn't send. Write "build ${S.v}" in the chat.`)});
+document.addEventListener("keydown",e=>{const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?2:0;if(d){const k=Object.keys(V);S.v=k[(k.indexOf(S.v)+d)%3];draw()}});
+addEventListener("resize",draw);
+let held=false;addEventListener('pointerdown',()=>held=true);for(const t of ['pointerup','pointercancel'])addEventListener(t,()=>setTimeout(()=>held=false));
+setInterval(()=>{if(held)return;const k=S.s;if(k!=="blocked"&&S.on)S.left[k]=Math.max(0,S.left[k]-1);S.left.blocked=S.left.blocked>1?S.left.blocked-1:600;screens()},1000);
+const q=new URLSearchParams(location.search);if(q.get("variant"))S.v=q.get("variant");if(q.get("s"))S.s=q.get("s");draw();
+</script></body></html>
