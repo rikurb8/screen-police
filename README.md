@@ -27,6 +27,10 @@ Android's Advanced Protection must be off: on Android 17 it blocks accessibility
 
 For a quick check, set Allowed use and Then block for to 1 min, for the day or the night, whichever it is now.
 
+## Night report
+
+For each night the app keeps how long the chosen apps were used, how often they were locked, how often they were opened during a block, and when they were last seen. It keeps two weeks, only on the phone. Turn on Morning notice in the report to get it as a silent notification when the phone is first used after the night.
+
 ## Build
 
 Needs JDK 21 and the Android SDK.
@@ -40,9 +44,11 @@ Every push to `main` runs `.github/workflows/release.yml`: it tests, builds a si
 
 - `RuleEngine.kt`: the rule as pure functions, tested by `RuleEngineTest.kt` (`./gradlew testDebugUnitTest`)
 - `PoliceService.kt`: accessibility service that sees the visible apps, counts and blocks
+- `NightLog.kt`: what happened each night, as pure functions, tested by `NightLogTest.kt`
+- `ReportNotice.kt`, `ReportScreen.kt`: the night report, as a notification and in the app
 - `BlockScreen.kt`: the "Stop right there!" page
 - `RuleStore.kt`: saved settings and current progress
 - `MainActivity.kt`, `RuleScreen.kt`, `AppPicker.kt`, `Theme.kt`: the app's own screens
-- `Sprites.kt`, `Scene.kt`, `Lines.kt`: the cop as pixel art, the city behind him, and what he says
+- `Sprites.kt`, `Scene.kt`, `CopScene.kt`, `Lines.kt`: the cop as pixel art, how he moves, the city behind him, and what he says
 
 Fonts: [Departure Mono](https://departuremono.com) and [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P), both under the SIL Open Font License (texts in `app/src/main/assets/licenses`).

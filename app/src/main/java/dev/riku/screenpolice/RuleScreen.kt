@@ -2,7 +2,6 @@ package dev.riku.screenpolice
 
 import android.content.Intent
 import android.provider.Settings
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,9 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,24 +50,21 @@ import androidx.compose.ui.unit.sp
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 
-private const val SCENE_HEIGHT = 58
-
 @Composable
 fun RuleScreen(
     rule: Rule,
     progress: Progress,
+    nights: List<Night>,
     apps: List<InstalledApp>?,
     hasAccess: Boolean,
     update: ((Rule) -> Rule) -> Unit,
-    onPick: () -> Unit,
+    onPage: (Page) -> Unit,
 ) {
     val context = LocalContext.current
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1_000)
-            now = ZonedDateTime.now()
-        }
+    WhileVisible {
+        now = ZonedDateTime.now()
+        delay(1_000)
     }
     val isNight = RuleEngine.periodAt(rule, now).isNight
     val sky = Color(if (isNight) Palette.NIGHT_SKY else Palette.DAY_SKY)
@@ -81,7 +73,15 @@ fun RuleScreen(
         Modifier.fillMaxSize().background(sky).statusBarsPadding().background(Ink).verticalScroll(rememberScrollState()),
     ) {
         val duty = duty(rule, progress, now, hasAccess)
-        Scene(duty, isNight)
+        val isBlocked = duty.mood == Mood.SHOUTING
+        Scene(
+            duty.mood,
+            isNight,
+            if (duty.total > 0) countdown(duty.left) else "--:--",
+            if (isBlocked) Red else Yellow,
+            duty.title,
+            duty.until,
+        )
         Column(Modifier.background(Ink).padding(horizontal = 10.dp)) {
             MessageBox {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -95,7 +95,7 @@ fun RuleScreen(
                 }
             }
         }
-        Menu(rule, apps, update, onPick)
+        Menu(rule, NightLog.last(nights, now.toInstant().toEpochMilli()), apps, update, onPage)
     }
 }
 
@@ -130,33 +130,6 @@ private fun duty(rule: Rule, progress: Progress, now: ZonedDateTime, hasAccess: 
     return Duty(mood, Lines.allowed(minutes, period.isNight, isLow), title, until, left, limit.allowanceMs)
 }
 
-@Composable
-private fun Scene(duty: Duty, isNight: Boolean) = Box(Modifier.fillMaxWidth()) {
-    val isBlocked = duty.mood == Mood.SHOUTING
-    val scene = remember(isNight, duty.mood) { drawScene(SCENE_HEIGHT, isNight, duty.mood, isBlocked).asImageBitmap() }
-    Image(
-        scene,
-        null,
-        Modifier.fillMaxWidth().aspectRatio(SCENE_WIDTH / SCENE_HEIGHT.toFloat()),
-        contentScale = ContentScale.FillBounds,
-        filterQuality = FilterQuality.None,
-    )
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.SpaceBetween) {
-        val isLong = duty.left > 60 * MINUTE_MS
-        Text(
-            if (duty.total > 0) countdown(duty.left) else "--:--",
-            color = if (isBlocked) Red else Yellow,
-            fontFamily = Arcade,
-            fontSize = if (isLong) 26.sp else 36.sp,
-            lineHeight = 44.sp,
-        )
-        Column(Modifier.padding(top = 4.dp), horizontalAlignment = Alignment.End) {
-            Text(duty.title, fontFamily = Arcade, fontSize = 12.sp, lineHeight = 20.sp)
-            Text(duty.until, lineHeight = 20.sp)
-        }
-    }
-}
-
 /** One block per minute, or per more when they would get too thin. */
 @Composable
 private fun MinuteBar(left: Long, total: Long) {
@@ -169,7 +142,13 @@ private fun MinuteBar(left: Long, total: Long) {
 }
 
 @Composable
-private fun Menu(rule: Rule, apps: List<InstalledApp>?, update: ((Rule) -> Rule) -> Unit, onPick: () -> Unit) {
+private fun Menu(
+    rule: Rule,
+    lastNight: Night?,
+    apps: List<InstalledApp>?,
+    update: ((Rule) -> Rule) -> Unit,
+    onPage: (Page) -> Unit,
+) {
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf("") }
     val toggle = { item: String -> open = if (open == item) "" else item }
@@ -183,8 +162,7 @@ private fun Menu(rule: Rule, apps: List<InstalledApp>?, update: ((Rule) -> Rule)
                 else -> "${rule.packages.size} on the list"
             },
             "EDIT",
-            onClick = onPick,
-        )
+        ) { onPage(Page.PICKER) }
         val hours = if (rule.nightStart == rule.nightEnd) "always" else "${clock(context, rule.nightStart)}-${clock(context, rule.nightEnd)}"
         MenuItem("Night, $hours", summary(rule.night), if (open == "night") "CLOSE" else "EDIT", open == "night") { toggle("night") }
         if (open == "night") {
@@ -198,18 +176,16 @@ private fun Menu(rule: Rule, apps: List<InstalledApp>?, update: ((Rule) -> Rule)
         if (open == "day") {
             Opened { LimitSteppers(rule.day) { limit -> update { it.copy(day = limit) } } }
         }
-        Row(
-            Modifier.fillMaxWidth()
-                .toggleable(rule.enabled, role = Role.Switch) { on -> update { it.copy(enabled = on) } }
-                .heightIn(min = 60.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("On duty", Modifier.weight(1f))
-            Row(Modifier.clearAndSetSemantics {}) {
-                Choice("YES", rule.enabled)
-                Choice("NO", !rule.enabled)
-            }
-        }
+        MenuItem(
+            "Night report",
+            when {
+                lastNight == null -> "First one after tonight"
+                lastNight.comebacks > 0 -> "${usedTime(lastNight.usedMs)}, came back ${times(lastNight.comebacks)}"
+                else -> usedTime(lastNight.usedMs)
+            },
+            "READ",
+        ) { onPage(Page.REPORT) }
+        YesNo("On duty", rule.enabled) { on -> update { it.copy(enabled = on) } }
     }
 }
 
@@ -219,6 +195,19 @@ private fun Opened(content: @Composable () -> Unit) {
     val view = remember { BringIntoViewRequester() }
     LaunchedEffect(Unit) { view.bringIntoView() }
     Column(Modifier.bringIntoViewRequester(view)) { content() }
+}
+
+@Composable
+fun YesNo(label: String, isOn: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(isOn, role = Role.Switch, onValueChange = onChange)
+        .heightIn(min = 60.dp).padding(horizontal = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(label, Modifier.weight(1f))
+    Row(Modifier.clearAndSetSemantics {}) {
+        Choice("YES", isOn)
+        Choice("NO", !isOn)
+    }
 }
 
 @Composable
@@ -321,10 +310,4 @@ private fun StepButton(sign: String, description: String, value: String, onStep:
     ) {
         Text(sign, color = if (onStep == null) Empty else if (isPressed) Ink else Cream, fontSize = 22.sp)
     }
-}
-
-private fun duration(minutes: Int): String = when {
-    minutes < 60 -> "$minutes min"
-    minutes % 60 == 0 -> "${minutes / 60} h"
-    else -> "${minutes / 60} h ${minutes % 60} min"
 }
