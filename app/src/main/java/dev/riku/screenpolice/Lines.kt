@@ -36,6 +36,34 @@ object Lines {
     }
 }
 
+/** What the cop says about a night, and how he looks saying it. */
+data class Verdict(val mood: Mood, val line: String)
+
+fun verdict(night: Night): Verdict = when {
+    night.comebacks >= 3 -> Verdict(Mood.SHOUTING, "You came back ${times(night.comebacks)}. I counted.")
+    night.comebacks > 0 -> Verdict(Mood.STERN, "You came back ${times(night.comebacks)}. I said no.")
+    night.locks > 0 -> Verdict(Mood.WATCHING, "I had to lock up ${times(night.locks)}. You stayed away.")
+    night.lastSeen > 0 -> Verdict(Mood.RELAXED, "You stopped on your own. Good.")
+    else -> Verdict(Mood.RELAXED, "Nothing to report. Clean night.")
+}
+
+fun times(n: Int): String = when (n) {
+    1 -> "once"
+    2 -> "twice"
+    else -> "$n times"
+}
+
+/** To the nearest minute, but never 0 when there was some use. */
+fun usedMinutes(ms: Long): Int = if (ms <= 0) 0 else ((ms + MINUTE_MS / 2) / MINUTE_MS).toInt().coerceAtLeast(1)
+
+fun usedTime(ms: Long): String = duration(usedMinutes(ms))
+
+fun duration(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60} h"
+    else -> "${minutes / 60} h ${minutes % 60} min"
+}
+
 /** Minutes after midnight as the phone shows time. */
 fun clock(context: Context, minute: Int): String =
     if (DateFormat.is24HourFormat(context)) "%02d:%02d".format(minute / 60, minute % 60)

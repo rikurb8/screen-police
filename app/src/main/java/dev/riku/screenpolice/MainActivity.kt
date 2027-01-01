@@ -1,6 +1,7 @@
 package dev.riku.screenpolice
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.accessibility.AccessibilityManager
@@ -15,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var hasAccess by mutableStateOf(false)
+    private var page by mutableStateOf(Page.HOME)
     private val accessibility by lazy { getSystemService(AccessibilityManager::class.java) }
     private val accessListener = AccessibilityManager.AccessibilityServicesStateChangeListener(::checkAccess)
 
@@ -31,9 +32,22 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
+        page = savedInstanceState?.getString(PAGE)?.let(Page::valueOf) ?: if (opensReport(intent)) Page.REPORT else Page.HOME
         val store = RuleStore(this)
-        setContent { ScreenPoliceTheme { ScreenPoliceApp(store, hasAccess) } }
+        setContent { ScreenPoliceTheme { ScreenPoliceApp(store, hasAccess, page) { page = it } } }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (opensReport(intent)) page = Page.REPORT
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(PAGE, page.name)
+    }
+
+    private fun opensReport(intent: Intent) = intent.getBooleanExtra(OPEN_REPORT, false)
 
     override fun onStart() {
         super.onStart()
@@ -50,10 +64,17 @@ class MainActivity : ComponentActivity() {
         hasAccess = manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             .any { it.resolveInfo.serviceInfo.packageName == packageName }
     }
+
+    companion object {
+        const val OPEN_REPORT = "open_report"
+        private const val PAGE = "page"
+    }
 }
 
+enum class Page { HOME, PICKER, REPORT }
+
 @Composable
-private fun ScreenPoliceApp(store: RuleStore, hasAccess: Boolean) {
+private fun ScreenPoliceApp(store: RuleStore, hasAccess: Boolean, page: Page, onPage: (Page) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val loadedRule by store.rule.collectAsState(null)
@@ -61,14 +82,24 @@ private fun ScreenPoliceApp(store: RuleStore, hasAccess: Boolean) {
     val apps by produceState<List<InstalledApp>?>(null) {
         value = withContext(Dispatchers.IO) { installedApps(context) }
     }
-    var picking by rememberSaveable { mutableStateOf(false) }
+    val nights by store.nights.collectAsState(emptyList())
+    val notices by store.notices.collectAsState(Notices())
     val rule = loadedRule ?: return
     val update: ((Rule) -> Rule) -> Unit = { change -> scope.launch { store.updateRule(change) } }
 
-    if (picking) {
-        BackHandler { picking = false }
-        AppPicker(apps, rule.packages, update, onDone = { picking = false })
-    } else {
-        RuleScreen(rule, progress, apps, hasAccess, update, onPick = { picking = true })
+    BackHandler(page != Page.HOME) { onPage(Page.HOME) }
+    when (page) {
+        Page.HOME -> RuleScreen(rule, progress, nights, apps, hasAccess, update, onPage)
+        Page.PICKER -> AppPicker(apps, rule.packages, update, onDone = { onPage(Page.HOME) })
+        Page.REPORT -> ReportScreen(
+            nights,
+            notices.areOn,
+            // The report on screen now needs no notice.
+            onSendsReport = { on ->
+                val seen = NightLog.last(nights, System.currentTimeMillis())?.start ?: 0
+                scope.launch { store.setNotices(Notices(on, seen)) }
+            },
+            onDone = { onPage(Page.HOME) },
+        )
     }
 }

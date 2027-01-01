@@ -110,6 +110,27 @@ enum class Mood(val face: Sprite) {
 }
 
 object Sprites {
+    /** Rows of [COP] above the neck. */
+    const val HEAD_ROWS = 28
+
+    /** Drawn over a shouting mouth, between words. */
+    val SHUT_MOUTH = Sprite(
+        """
+        SSSSSSSS
+        KKKKKKKK
+        SSSSSSSS
+        """,
+    )
+
+    val Z = Sprite(
+        """
+        WWWW
+        ..W.
+        .W..
+        WWWW
+        """,
+    )
+
     val COP = Sprite(
         """
         ...........KKKKKKKKKK...........

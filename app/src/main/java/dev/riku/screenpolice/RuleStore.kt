@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -38,8 +39,20 @@ class RuleStore(context: Context) {
         }
     }
 
-    suspend fun saveProgress(progress: Progress) {
+    val nights: Flow<List<Night>> = store.data.map { NightLog.decode(it[NIGHTS] ?: "") }.distinctUntilChanged()
+
+    val notices: Flow<Notices> = store.data.map { Notices(it[NOTICES_ON] ?: false, it[NOTICED_NIGHT] ?: 0) }.distinctUntilChanged()
+
+    suspend fun setNotices(notices: Notices) {
+        store.edit {
+            it[NOTICES_ON] = notices.areOn
+            it[NOTICED_NIGHT] = notices.lastNight
+        }
+    }
+
+    suspend fun saveProgress(progress: Progress, nights: List<Night>) {
         store.edit { p ->
+            p[NIGHTS] = NightLog.encode(nights)
             p[PERIOD_START] = progress.periodStart
             p[USED] = progress.usedMs
             p[BLOCKED_UNTIL] = progress.blockedUntil
@@ -72,5 +85,8 @@ class RuleStore(context: Context) {
         val USED = longPreferencesKey("used_ms")
         val BLOCKED_UNTIL = longPreferencesKey("blocked_until")
         val BLOCK_MS = longPreferencesKey("block_ms")
+        val NIGHTS = stringPreferencesKey("nights")
+        val NOTICES_ON = booleanPreferencesKey("notices_on")
+        val NOTICED_NIGHT = longPreferencesKey("noticed_night")
     }
 }
