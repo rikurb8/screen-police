@@ -1,19 +1,16 @@
 package dev.riku.screenpolice
 
 import android.accessibilityservice.AccessibilityService
-import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Canvas
-import android.graphics.Paint
+import android.animation.ValueAnimator
 import android.graphics.PixelFormat
-import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,30 +21,27 @@ class BlockScreen(private val service: AccessibilityService) {
     private val handler = Handler(Looper.getMainLooper())
     private var page: Page? = null
     private var until = 0L
-    private var blockMs = 1L
+    private var visits = 0
+    private var ticks = 0
 
     private val tick = object : Runnable {
         override fun run() {
-            val left = until - System.currentTimeMillis()
-            page?.time?.text = countdown(left)
-            page?.ring?.fraction = left.toFloat() / blockMs
+            page?.time?.text = countdown(until - System.currentTimeMillis())
+            page?.turnLights(ticks++ / 2 % 2 == 0)
             handler.postDelayed(this, 1_000)
         }
     }
 
-    fun show(label: String, until: Long, blockMs: Long, isNight: Boolean) {
+    fun show(app: String, until: Long, isNight: Boolean) {
+        if (until != this.until) visits = 0
         this.until = until
-        this.blockMs = blockMs
-        val page = page ?: Page().also {
-            page = it
-            windowManager.addView(it.root, layoutParams())
+        if (page == null) {
+            visits++
+            val line = Lines.blocked(
+                app, isNight, clockAt(service, until), clockAt(service, System.currentTimeMillis()), visits,
+            )
+            page = Page(line, isNight).also { windowManager.addView(it.root, layoutParams()) }
         }
-        page.title.text = if (isNight) "Go to sleep" else "Take a break"
-        page.message.text = if (isNight) "$label can wait until you've rested." else "$label will be back soon."
-        page.icon.setImageResource(if (isNight) R.drawable.ic_night else R.drawable.ic_day)
-        val accent = (if (isNight) Palette.NIGHT else Palette.DAY).toInt()
-        page.icon.imageTintList = ColorStateList.valueOf(accent)
-        page.ring.color = accent
         handler.removeCallbacks(tick)
         tick.run()
     }
@@ -69,87 +63,111 @@ class BlockScreen(private val service: AccessibilityService) {
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
     }
 
-    private inner class Page {
-        private val density = service.resources.displayMetrics.density
-        private fun dp(value: Int) = (value * density).toInt()
-        private fun text(size: Float, color: Long, weight: Int = 400) = TextView(service).apply {
+    private inner class Page(line: String, isNight: Boolean) {
+        private val metrics = service.resources.displayMetrics
+        private val isShort = metrics.heightPixels / metrics.density < 560
+        private fun dp(value: Int) = (value * metrics.density).toInt()
+        private fun text(size: Float, color: Long, font: Int = R.font.departure_mono) = TextView(service).apply {
             textSize = size
             setTextColor(color.toInt())
-            gravity = Gravity.CENTER
-            typeface = Typeface.create(Typeface.DEFAULT, weight, false)
+            typeface = service.resources.getFont(font)
+        }
+        private fun frame(width: Int) = GradientDrawable().apply {
+            setColor(Palette.INK.toInt())
+            setStroke(dp(width), Palette.CREAM.toInt())
         }
 
-        val icon = ImageView(service)
-        val time = text(52f, Palette.TEXT, 300).apply { fontFeatureSettings = "tnum" }
-        val ring = Ring(service)
-        val title = text(30f, Palette.TEXT, 600)
-        val message = text(17f, Palette.MUTED)
+        private val red = View(service).apply { setBackgroundColor(Palette.SIREN_RED.toInt()) }
+        private val blue = View(service).apply { setBackgroundColor(Palette.SIREN_BLUE.toInt()) }
+        private val isAnimated = ValueAnimator.areAnimatorsEnabled()
 
-        private val dial = FrameLayout(service).apply {
-            addView(ring, FrameLayout.LayoutParams(-1, -1))
-            addView(
-                LinearLayout(service).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    addView(icon, LinearLayout.LayoutParams(dp(32), dp(32)))
-                    addView(time)
-                },
-                FrameLayout.LayoutParams(-1, -1),
-            )
-        }
+        val time = text(38f, Palette.YELLOW, R.font.press_start).apply { gravity = Gravity.CENTER }
 
-        private val close = text(16f, Palette.TEXT, 500).apply {
-            text = "OK"
-            minWidth = dp(160)
-            setPadding(dp(32), dp(16), dp(32), dp(16))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(32).toFloat()
-                setColor(Palette.RAISED.toInt())
-            }
-            setOnClickListener { hide() }
+        /** Slow on purpose: fast flashing wakes people up, and can be harmful. */
+        fun turnLights(redOn: Boolean) {
+            if (!isAnimated) return
+            red.alpha = if (redOn) 1f else 0.3f
+            blue.alpha = if (redOn) 0.3f else 1f
         }
 
         val root = LinearLayout(service).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(32), dp(32), dp(32), dp(32))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Palette.BACKGROUND_TOP.toInt(), Palette.BACKGROUND.toInt()),
+            setBackgroundColor((if (isNight) Palette.NIGHT_SKY else Palette.DAY_SKY).toInt())
+            val full = LinearLayout.LayoutParams.MATCH_PARENT
+            val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+            if (!isShort) {
+                addView(
+                    LinearLayout(service).apply {
+                        setBackgroundColor(Palette.INK.toInt())
+                        addView(red, LinearLayout.LayoutParams(0, full, 1f))
+                        addView(blue, LinearLayout.LayoutParams(0, full, 1f))
+                    },
+                    LinearLayout.LayoutParams(full, dp(88)),
+                )
+                addView(
+                    text(21f, Palette.CREAM, R.font.press_start).apply {
+                        text = "STOP RIGHT\nTHERE!"
+                        gravity = Gravity.CENTER
+                        setLineSpacing(dp(10).toFloat(), 1f)
+                    },
+                    LinearLayout.LayoutParams(full, wrap).apply { topMargin = dp(32) },
+                )
+            }
+            addView(time, LinearLayout.LayoutParams(full, wrap).apply { topMargin = dp(24) })
+            addView(
+                ImageView(service).apply {
+                    setImageDrawable(
+                        BitmapDrawable(service.resources, drawScene(58, isNight, Mood.SHOUTING, true)).apply { isFilterBitmap = false },
+                    )
+                    scaleType = ImageView.ScaleType.FIT_END
+                },
+                LinearLayout.LayoutParams(full, 0, 1f),
             )
-            addView(dial, LinearLayout.LayoutParams(dp(240), dp(240)))
-            addView(title.apply { setPadding(0, dp(40), 0, dp(8)) })
-            addView(message.apply { setPadding(0, 0, 0, dp(48)) })
-            addView(close, LinearLayout.LayoutParams(-2, -2))
+            addView(
+                LinearLayout(service).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundColor(Palette.INK.toInt())
+                    setPadding(dp(10), dp(10), dp(10), dp(if (isShort) 10 else 36))
+                    addView(
+                        text(17f, Palette.CREAM).apply {
+                            text = line
+                            minLines = if (isShort) 1 else 3
+                            setLineSpacing(dp(3).toFloat(), 1f)
+                            background = LayerDrawable(arrayOf(frame(4), frame(2))).apply {
+                                val gap = dp(7)
+                                setLayerInset(1, gap, gap, gap, gap)
+                            }
+                            setPadding(dp(22), dp(20), dp(22), dp(20))
+                        },
+                        LinearLayout.LayoutParams(full, wrap),
+                    )
+                    addView(
+                        text(18f, Palette.INK).apply {
+                            text = if (isNight) "GO TO BED" else "MOVE ALONG"
+                            gravity = Gravity.CENTER
+                            setBackgroundColor(Palette.YELLOW.toInt())
+                            isClickable = true
+                            accessibilityDelegate = ButtonRole
+                            setOnClickListener { hide() }
+                        },
+                        LinearLayout.LayoutParams(full, dp(60)).apply { topMargin = dp(10) },
+                    )
+                },
+                LinearLayout.LayoutParams(full, wrap),
+            )
         }
     }
 
-    private class Ring(context: Context) : View(context) {
-        private val stroke = 10 * resources.displayMetrics.density
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = stroke
-            strokeCap = Paint.Cap.ROUND
-        }
-        var color = 0
-        var fraction = 1f
-            set(value) {
-                field = value.coerceIn(0f, 1f)
-                invalidate()
-            }
-
-        override fun onDraw(canvas: Canvas) {
-            val inset = stroke / 2
-            paint.color = Palette.RAISED.toInt()
-            canvas.drawArc(inset, inset, width - inset, height - inset, 0f, 360f, false, paint)
-            paint.color = color
-            canvas.drawArc(inset, inset, width - inset, height - inset, -90f, 360 * fraction, false, paint)
+    private object ButtonRole : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = android.widget.Button::class.java.name
         }
     }
 }
 
-/** 502000 -> "8:22", 3600000 -> "1:00:00" */
+/** 502000 -> "08:22", 3600000 -> "1:00:00" */
 fun countdown(ms: Long): String {
     val s = (ms.coerceAtLeast(0) + 999) / 1000
-    return if (s < 3600) "%d:%02d".format(s / 60, s % 60) else "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
+    return if (s < 3600) "%02d:%02d".format(s / 60, s % 60) else "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
 }

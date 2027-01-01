@@ -140,7 +140,6 @@ class PoliceService : AccessibilityService() {
         blockScreen.show(
             appLabel(chosen.first().second),
             progress.blockedUntil,
-            RuleEngine.blockLength(rule, progress),
             period.isNight,
         )
         // Windows stay listed while they animate away: don't press Home again for the same one.
