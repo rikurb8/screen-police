@@ -40,6 +40,9 @@ Every push to `main` runs `.github/workflows/release.yml`: it tests, builds a si
 
 - `RuleEngine.kt`: the rule as pure functions, tested by `RuleEngineTest.kt` (`./gradlew testDebugUnitTest`)
 - `PoliceService.kt`: accessibility service that sees the visible apps, counts and blocks
-- `BlockScreen.kt`: the "Go to sleep" or "Take a break" page
+- `BlockScreen.kt`: the "Stop right there!" page
 - `RuleStore.kt`: saved settings and current progress
 - `MainActivity.kt`, `RuleScreen.kt`, `AppPicker.kt`, `Theme.kt`: the app's own screens
+- `Sprites.kt`, `Scene.kt`, `Lines.kt`: the cop as pixel art, the city behind him, and what he says
+
+Fonts: [Departure Mono](https://departuremono.com) and [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P), both under the SIL Open Font License (texts in `app/src/main/assets/licenses`).
